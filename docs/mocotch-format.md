@@ -48,6 +48,7 @@ mocotch（gemma-mon 用 RPG エンジン）が読み込むデータの形式。�
 - 座標は `[x, y]` の整数2つ。**原点はマップ左上、x は右方向、y は下方向、0 始まり**。
   - 根拠: マップ文字列の「行 = y、列 = x」と一致させると、文字列を見たまま座標が読める。
 - 向き（`dir`）は `north` / `south` / `east` / `west`。
+- 他マップを参照する座標（`stairs` の `dest_pos`、ステップ `move_map` の `pos`、`trigger` type=`step` の `pos`）は、参照先マップの範囲内かつ壁（`#`）でないことが検証される。
 
 ### flag（イベントフラグ / world switch の土台）
 

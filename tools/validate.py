@@ -511,7 +511,7 @@ def main():
                     check_on_floor("chest", check_pos(f"{ow}.pos", obj.get("pos")))
                     if obj.get("item") not in items:
                         err(ow, f"chest の item '{obj.get('item')}' が items にありません")
-                    if "flag" in obj and not FLAG_RE.match(str(obj["flag"])):
+                    if "flag" in obj and (not isinstance(obj["flag"], str) or not FLAG_RE.match(obj["flag"])):
                         err(ow, f"chest の flag 名が不正です: {obj['flag']!r}")
                 elif t == "enemy_zone":
                     require(ow, obj, ["area", "enemies", "rate"])
@@ -583,7 +583,7 @@ def main():
         if cond is not None:
             if require(f"{where}.condition", cond, ["flag", "is"]):
                 no_unknown(f"{where}.condition", cond, {"flag", "is"})
-                if not FLAG_RE.match(str(cond["flag"])):
+                if not isinstance(cond["flag"], str) or not FLAG_RE.match(cond["flag"]):
                     err(where, f"condition.flag 名が不正です: {cond['flag']!r}")
                 if not isinstance(cond["is"], bool):
                     err(where, f"condition.is は true/false が必要です: {cond['is']!r}")
