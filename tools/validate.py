@@ -113,14 +113,16 @@ def _scalar(s):
                     raise YamlError(f"キーが重複しています: {k}")
                 d[k] = _scalar(v)
         return d
-    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+    if s.startswith("'"):
+        raise YamlError(f"シングルクォート文字列は使用できません（ダブルクォート \"...\" を使ってください）: {s}")
+    if len(s) >= 2 and s[0] == s[-1] == '"':
         return s[1:-1]
     if s[:1] in ("&", "*"):
         raise YamlError(f"アンカー/エイリアス（& / *）は使用できません: {s}")
-    if s in ("true", "True"):
-        return True
-    if s in ("false", "False"):
-        return False
+    if s in ("true", "false"):
+        return s == "true"
+    if s.lower() in ("true", "false"):
+        raise YamlError(f"真偽値は true / false（小文字）で書いてください: {s}")
     if s in ("null", "~", ""):
         return None
     try:
@@ -332,6 +334,9 @@ def main():
                     if not isinstance(entry, dict) or "id" not in entry:
                         err(where, "各アイテムに 'id' が必要です")
                         continue
+                    if not isinstance(entry["id"], str):
+                        err(where, f"id は文字列が必要です: {entry['id']!r}")
+                        continue
                     if entry["id"] in items:
                         err(where, f"id '{entry['id']}' が重複しています")
                     items[entry["id"]] = entry
@@ -360,7 +365,9 @@ def main():
     # ---- items ----
     for iid, it in items.items():
         where = f"items/{iid}"
-        if not ID_RE.match(str(iid)):
+        if not isinstance(iid, str):
+            err(where, f"id は文字列が必要です: {iid!r}")
+        elif not ID_RE.match(iid):
             err(where, "id は英小文字・数字・ハイフンにしてください")
         if not require(where, it, ["name", "type", "price"]):
             continue
@@ -401,7 +408,11 @@ def main():
         stat_block(f"{where}.base_stats", ch["base_stats"], ["hp", "mp", "attack", "defense", "speed"])
         if isinstance(ch["base_stats"], dict) and is_int(ch["base_stats"].get("hp")) and ch["base_stats"]["hp"] < 1:
             err(where, "base_stats.hp は 1 以上が必要です")
-        for sk in ch.get("skills") or []:
+        skills = ch.get("skills")
+        if skills is not None and not isinstance(skills, list):
+            err(where, f"'skills' はリストが必要です: {skills!r}")
+            skills = []
+        for sk in skills or []:
             sw = f"{where}.skills"
             if not require(sw, sk, ["name", "mp", "type", "power", "learn_level"]):
                 continue
@@ -494,7 +505,11 @@ def main():
                     check_on_floor("start", check_pos(f"{where}.start.pos", start["pos"]))
                     if "dir" in start and start["dir"] not in DIRS:
                         err(where, f"start.dir は {sorted(DIRS)} のいずれかです: {start['dir']!r}")
-            for obj in mp.get("objects") or []:
+            objs = mp.get("objects")
+            if objs is not None and not isinstance(objs, list):
+                err(where, f"'objects' はリストが必要です: {objs!r}")
+                objs = []
+            for obj in objs or []:
                 ow = f"{where}.objects"
                 if not isinstance(obj, dict) or "type" not in obj:
                     err(ow, "各オブジェクトに type が必要です")
@@ -552,7 +567,8 @@ def main():
     npc_names = {}
     for mid, mp in maps.items():
         if isinstance(mp, dict):
-            npc_names[mid] = {o.get("name") for o in mp.get("objects") or []
+            objs = mp.get("objects")
+            npc_names[mid] = {o.get("name") for o in (objs if isinstance(objs, list) else [])
                               if isinstance(o, dict) and o.get("type") == "npc"}
     for evid, ev in events.items():
         where = f"events/{evid}"
