@@ -41,7 +41,7 @@ def _logical_lines(raw_lines):
         raw = raw_lines[i]
         lineno = i + 1
         stripped = raw.strip()
-        if not stripped or stripped == "#" or stripped.startswith("# "):
+        if not stripped or stripped.startswith("#"):
             i += 1
             continue
         indent = len(raw) - len(raw.lstrip(" "))
@@ -108,10 +108,15 @@ def _scalar(s):
         if inner:
             for part in _split_flow(inner):
                 k, _, v = part.partition(":")
-                d[k.strip()] = _scalar(v)
+                k = k.strip()
+                if k in d:
+                    raise YamlError(f"キーが重複しています: {k}")
+                d[k] = _scalar(v)
         return d
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
         return s[1:-1]
+    if s[:1] in ("&", "*"):
+        raise YamlError(f"アンカー/エイリアス（& / *）は使用できません: {s}")
     if s in ("true", "True"):
         return True
     if s in ("false", "False"):
@@ -160,6 +165,8 @@ class _Parser:
             if not sep:
                 raise YamlError(f"line {lineno}: 'key: value' 形式ではありません: {text}")
             key = key.strip()
+            if key in result:
+                raise YamlError(f"line {lineno}: キーが重複しています: {key}")
             rest = rest.strip()
             idx += 1
             if forced is not None:
@@ -240,6 +247,14 @@ def check_pos(where, v):
         err(where, f"座標は [x, y]（整数2つ）が必要です: {v!r}")
         return None
     return v
+
+
+def check_str(where, data, fields):
+    if not isinstance(data, dict):
+        return
+    for f in fields:
+        if f in data and not (isinstance(data[f], str) and data[f] != ""):
+            err(where, f"'{f}' は空でない文字列が必要です: {data[f]!r}")
 
 
 def require(where, data, fields):
@@ -323,6 +338,25 @@ def main():
         except YamlError as e:
             err(str(items_path), f"YAML として読めません: {e}")
 
+    # マップのタイル表（接続先など他マップの座標検証にも使う）
+    map_rows = {}
+    for mid, mp in maps.items():
+        if isinstance(mp, dict) and isinstance(mp.get("map"), str):
+            map_rows[mid] = mp["map"].rstrip("\n").split("\n")
+
+    def check_pos_in_map(where, map_id, pos, label):
+        """pos が map_id の範囲内で壁でないことを検証する。"""
+        if pos is None:
+            return
+        rows = map_rows.get(map_id)
+        if rows is None:
+            return  # 参照先マップ自体のエラーは別途報告される
+        x, y = pos
+        if not (0 <= y < len(rows) and 0 <= x < len(rows[y])):
+            err(where, f"{label} の座標 {pos} がマップ '{map_id}' の範囲外です")
+        elif rows[y][x] == "#":
+            err(where, f"{label} の座標 {pos} がマップ '{map_id}' の壁（#）の上です")
+
     # ---- items ----
     for iid, it in items.items():
         where = f"items/{iid}"
@@ -330,7 +364,12 @@ def main():
             err(where, "id は英小文字・数字・ハイフンにしてください")
         if not require(where, it, ["name", "type", "price"]):
             continue
-        no_unknown(where, it, {"id", "name", "type", "price", "effect", "attack", "defense"})
+        check_str(where, it, ["name"])
+        # type ごとに付けられる追加フィールドを限定する（key に attack 等は不可）
+        extra_by_type = {"consumable": {"effect"}, "weapon": {"attack"},
+                         "armor": {"defense"}, "key": set()}
+        allowed = {"id", "name", "type", "price"} | extra_by_type.get(it.get("type"), {"effect", "attack", "defense"})
+        no_unknown(where, it, allowed)
         if it["type"] not in ITEM_TYPES:
             err(where, f"type は {sorted(ITEM_TYPES)} のいずれかです: {it['type']!r}")
         if not is_int(it["price"]) or it["price"] < 0:
@@ -356,6 +395,9 @@ def main():
         if not require(where, ch, ["name", "class", "base_stats"]):
             continue
         no_unknown(where, ch, {"name", "class", "base_stats", "skills"})
+        check_str(where, ch, ["name", "class"])
+        if isinstance(ch["base_stats"], dict):
+            no_unknown(f"{where}.base_stats", ch["base_stats"], {"hp", "mp", "attack", "defense", "speed"})
         stat_block(f"{where}.base_stats", ch["base_stats"], ["hp", "mp", "attack", "defense", "speed"])
         if isinstance(ch["base_stats"], dict) and is_int(ch["base_stats"].get("hp")) and ch["base_stats"]["hp"] < 1:
             err(where, "base_stats.hp は 1 以上が必要です")
@@ -364,6 +406,7 @@ def main():
             if not require(sw, sk, ["name", "mp", "type", "power", "learn_level"]):
                 continue
             no_unknown(sw, sk, {"name", "mp", "type", "power", "learn_level"})
+            check_str(sw, sk, ["name"])
             if sk["type"] not in SKILL_TYPES:
                 err(sw, f"skill type は {sorted(SKILL_TYPES)} のいずれかです: {sk['type']!r}")
             for f in ("mp", "power", "learn_level"):
@@ -376,6 +419,9 @@ def main():
         if not require(where, en, ["name", "hp", "attack", "defense", "exp", "gold", "patterns"]):
             continue
         no_unknown(where, en, {"name", "hp", "attack", "defense", "speed", "exp", "gold", "patterns"})
+        check_str(where, en, ["name"])
+        if "speed" in en and (not is_int(en["speed"]) or en["speed"] < 0):
+            err(where, f"speed は 0 以上の整数が必要です: {en['speed']!r}")
         stat_block(where, {k: en.get(k) for k in ("hp", "attack", "defense", "exp", "gold")},
                    ["hp", "attack", "defense", "exp", "gold"])
         if is_int(en.get("hp")) and en["hp"] < 1:
@@ -388,6 +434,8 @@ def main():
             pw = f"{where}.patterns"
             if not require(pw, pat, ["name", "bullets"]):
                 continue
+            no_unknown(pw, pat, {"name", "bullets"})
+            check_str(pw, pat, ["name"])
             b = pat["bullets"]
             if not require(f"{pw}.bullets", b, ["type", "count", "speed", "duration"]):
                 continue
@@ -407,6 +455,7 @@ def main():
         if not require(where, mp, ["name", "type", "size", "map"]):
             continue
         no_unknown(where, mp, {"name", "type", "bgm", "size", "start", "map", "objects"})
+        check_str(where, mp, ["name", "bgm"])
         if mp["type"] not in MAP_TYPES:
             err(where, f"type は {sorted(MAP_TYPES)} のいずれかです: {mp['type']!r}")
         size = check_pos(f"{where}.size", mp["size"])
@@ -441,6 +490,7 @@ def main():
             start = mp.get("start")
             if start is not None:
                 if require(f"{where}.start", start, ["pos"]):
+                    no_unknown(f"{where}.start", start, {"pos", "dir"})
                     check_on_floor("start", check_pos(f"{where}.start.pos", start["pos"]))
                     if "dir" in start and start["dir"] not in DIRS:
                         err(where, f"start.dir は {sorted(DIRS)} のいずれかです: {start['dir']!r}")
@@ -453,6 +503,7 @@ def main():
                 if t == "npc":
                     require(ow, obj, ["pos", "name", "dialogue"])
                     no_unknown(ow, obj, {"type", "pos", "name", "dialogue"})
+                    check_str(ow, obj, ["name", "dialogue"])
                     check_on_floor("npc", check_pos(f"{ow}.pos", obj.get("pos")))
                 elif t == "chest":
                     require(ow, obj, ["pos", "item"])
@@ -492,7 +543,8 @@ def main():
                     if obj.get("dest") not in maps:
                         err(ow, f"stairs の dest '{obj.get('dest')}' が maps にありません")
                     if "dest_pos" in obj:
-                        check_pos(f"{ow}.dest_pos", obj["dest_pos"])
+                        dp = check_pos(f"{ow}.dest_pos", obj["dest_pos"])
+                        check_pos_in_map(ow, obj.get("dest"), dp, "stairs.dest_pos")
                 else:
                     err(ow, f"未定義のオブジェクト type です: {t!r}")
 
@@ -509,7 +561,10 @@ def main():
         no_unknown(where, ev, {"trigger", "condition", "once", "sequence"})
         trg = ev["trigger"]
         if require(f"{where}.trigger", trg, ["type", "map"]):
-            no_unknown(f"{where}.trigger", trg, {"type", "map", "npc", "pos"})
+            # trigger の追加キーは種別ごとに限定する（enter_map に npc 等は不可）
+            trg_allowed = {"type", "map"} | {"talk": {"npc"}, "step": {"pos"}}.get(trg.get("type"), set())
+            no_unknown(f"{where}.trigger", trg, trg_allowed)
+            check_str(f"{where}.trigger", trg, ["npc"])
             if trg["type"] not in TRIGGER_TYPES:
                 err(where, f"trigger.type は {sorted(TRIGGER_TYPES)} のいずれかです: {trg['type']!r}")
             if trg["map"] not in maps:
@@ -522,10 +577,12 @@ def main():
             if trg["type"] == "step" and "pos" not in trg:
                 err(where, "trigger.type=step には pos が必要です")
             if "pos" in trg:
-                check_pos(f"{where}.trigger.pos", trg["pos"])
+                tp = check_pos(f"{where}.trigger.pos", trg["pos"])
+                check_pos_in_map(where, trg.get("map"), tp, "trigger.pos")
         cond = ev.get("condition")
         if cond is not None:
             if require(f"{where}.condition", cond, ["flag", "is"]):
+                no_unknown(f"{where}.condition", cond, {"flag", "is"})
                 if not FLAG_RE.match(str(cond["flag"])):
                     err(where, f"condition.flag 名が不正です: {cond['flag']!r}")
                 if not isinstance(cond["is"], bool):
@@ -547,6 +604,7 @@ def main():
             elif key == "dialogue":
                 if require(f"{sw}.dialogue", val, ["speaker", "text"]):
                     no_unknown(f"{sw}.dialogue", val, {"speaker", "text"})
+                    check_str(f"{sw}.dialogue", val, ["speaker", "text"])
             elif key in ("set_flag", "clear_flag"):
                 if not isinstance(val, str) or not FLAG_RE.match(val):
                     err(sw, f"{key} の値は flag 名（英小文字・数字・_）が必要です: {val!r}")
@@ -558,9 +616,11 @@ def main():
                     err(sw, f"give_item の '{val}' が items にありません")
             elif key == "move_map":
                 if require(f"{sw}.move_map", val, ["map", "pos"]):
+                    no_unknown(f"{sw}.move_map", val, {"map", "pos"})
                     if val["map"] not in maps:
                         err(sw, f"move_map の map '{val['map']}' が maps にありません")
-                    check_pos(f"{sw}.move_map.pos", val["pos"])
+                    mpos = check_pos(f"{sw}.move_map.pos", val["pos"])
+                    check_pos_in_map(sw, val.get("map"), mpos, "move_map.pos")
 
     counts = f"maps={len(maps)} characters={len(characters)} enemies={len(enemies)} items={len(items)} events={len(events)}"
     if errors:
