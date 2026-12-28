@@ -1,0 +1,17 @@
+# 旅人に話しかけたとき。オープニング済み（flag）のときだけ起き、
+# やくそうを1つだけ渡す（once: true なので再入手はできない）。
+# 渡した記録として traveler_helped flag も立てる。
+trigger:
+  type: talk
+  map: cave-1f
+  npc: 旅人
+condition:
+  flag: cave1f_entered
+  is: true
+once: true
+sequence:
+  - dialogue:
+      speaker: 旅人
+      text: 奥の宝箱にも、やくそうが入っているはずだ。
+  - give_item: yakusou
+  - set_flag: traveler_helped

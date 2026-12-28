@@ -1,0 +1,20 @@
+name: スライム
+hp: 8
+attack: 5
+defense: 3
+speed: 4
+exp: 3
+gold: 2
+patterns:
+  - name: 体当たり
+    bullets:
+      type: straight
+      count: 3
+      speed: 2
+      duration: 3000
+  - name: 分裂
+    bullets:
+      type: split
+      count: 6
+      speed: 1.5
+      duration: 4000

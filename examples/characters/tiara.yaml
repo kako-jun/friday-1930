@@ -1,0 +1,15 @@
+# パーティメンバー：ティアラ
+name: ティアラ
+class: 魔法使い
+base_stats:
+  hp: 22
+  mp: 18
+  attack: 7
+  defense: 6
+  speed: 12
+skills:
+  - name: ホイミ
+    mp: 3
+    type: heal
+    power: 25
+    learn_level: 1

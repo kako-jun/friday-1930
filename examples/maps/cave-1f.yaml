@@ -1,0 +1,39 @@
+# 洞窟1F（mocotch データ形式 v1 のサンプル）
+name: 洞窟1F
+type: dungeon
+bgm: dungeon1.ogg
+size: [16, 12]
+start:
+  pos: [1, 1]
+  dir: south
+map: |
+  ################
+  #..............#
+  #.###.##.####..#
+  #...#....#..#..#
+  #.#......#.....#
+  #.#..D.......#.#
+  #....#.......#.#
+  #.####..##.....#
+  #.......#..##..#
+  #..##......#...#
+  #..............#
+  ################
+objects:
+  - type: npc
+    pos: [3, 1]
+    name: 旅人
+    dialogue: |
+      この先は危険だ。
+      やくそうを持って行け。
+  - type: chest
+    pos: [13, 3]
+    item: yakusou
+  - type: enemy_zone
+    area: [[5, 5], [12, 9]]
+    enemies: [slime, dracky]
+    rate: 0.05
+  - type: stairs
+    pos: [14, 10]
+    dest: cave-2f
+    dest_pos: [1, 1]
