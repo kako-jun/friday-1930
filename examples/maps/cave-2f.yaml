@@ -1,0 +1,24 @@
+# 洞窟2F（cave-1f の階段の接続先を示すための最小マップ）
+name: 洞窟2F
+type: dungeon
+size: [10, 8]
+start:
+  pos: [1, 1]
+  dir: south
+map: |
+  ##########
+  #........#
+  #.##..##.#
+  #........#
+  #..####..#
+  #........#
+  #........#
+  ##########
+objects:
+  - type: stairs
+    pos: [1, 1]
+    dest: cave-1f
+    dest_pos: [14, 10]
+  - type: chest
+    pos: [8, 1]
+    item: copper-sword
