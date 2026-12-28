@@ -1,5 +1,6 @@
 # 旅人に話しかけたとき。オープニング済み（flag）のときだけ起き、
-# やくそうを1つ渡して flag を立てる。
+# やくそうを1つだけ渡す（once: true なので再入手はできない）。
+# 渡した記録として traveler_helped flag も立てる。
 trigger:
   type: talk
   map: cave-1f
@@ -7,7 +8,7 @@ trigger:
 condition:
   flag: cave1f_entered
   is: true
-once: false
+once: true
 sequence:
   - dialogue:
       speaker: 旅人
