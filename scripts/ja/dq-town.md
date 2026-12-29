@@ -2,6 +2,7 @@
 engine: name-name
 chapter: 1
 title: "Friday 19:30 — DQ風テストタウン"
+raycast_palette: gb
 ---
 
 ## dq-data: マスター
