@@ -42,7 +42,7 @@ GOLD: 3
 TTTTTTTTTTTTTTTTTTTT
 T..................T
 T.WWT..............T
-TTW.T..............T
+TTWWT..............T
 T..TTTTT.RR........T
 T..T.....RR........T
 T..TTTTT.RR........T
@@ -61,7 +61,7 @@ TTTTTTTTTRRTTTTTTTTT
 
 [プレイヤー @9,14 向き=上]
 
-[NPC 宿屋の主人 @8,4 色=#ff9999]
+[NPC 宿屋の主人 @4,5 色=#ff9999]
 やあ、旅の方。
 うちの宿は 一泊 8ゴールドだよ。
 [/NPC]
