@@ -76,7 +76,6 @@ TTTTTTTTTRRTTTTTTTTT
 [/NPC]
 
 [イベント dq_well]
-**ゆうしゃ**:
 井戸の水は ひんやりと澄んでいる。
 旅の無事を祈って 一口飲んだ。
 [/イベント]
@@ -84,7 +83,6 @@ TTTTTTTTTRRTTTTTTTTT
 [トリガー @11,7 scene=dq_well]
 
 [イベント dq_priest_talk]
-**神父**:
 よくぞ参られた。
 この町の井戸は 古くから旅人を見守っておる。
 どうか ご無事で。
